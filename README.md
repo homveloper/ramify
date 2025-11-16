@@ -63,23 +63,42 @@
 
 ## 🚀 사용 방법
 
+### 옵션 1: 번들 파일 사용 (권장)
 1. **브라우저에서 열기**
-   - `index.html` 파일을 웹 브라우저에서 엽니다.
+   - `bundle.html` 파일을 웹 브라우저에서 엽니다.
    - 별도의 서버 설정이 필요 없습니다.
+   - 단일 파일로 모든 기능이 포함되어 있습니다.
 
-2. **마크다운 작성**
+### 옵션 2: 개발 모드로 실행
+1. **의존성 설치**
+   ```bash
+   cd mindmap-app
+   pnpm install
+   ```
+
+2. **개발 서버 실행**
+   ```bash
+   pnpm dev
+   ```
+
+3. **브라우저에서 확인**
+   - http://localhost:5173 접속
+
+### 앱 사용하기
+
+1. **마크다운 작성**
    - 왼쪽 에디터 패널에 마크다운 텍스트를 입력합니다.
    - 탭 키로 들여쓰기, Shift+Tab으로 내어쓰기가 가능합니다.
 
-3. **실시간 시각화**
+2. **실시간 시각화**
    - 입력한 마크다운이 자동으로 마인드맵으로 변환됩니다.
    - 중앙 패널에서 실시간으로 결과를 확인할 수 있습니다.
 
-4. **스타일 커스터마이징**
+3. **스타일 커스터마이징**
    - 오른쪽 설정 패널에서 다양한 스타일 옵션을 조정합니다.
    - 변경 사항이 즉시 반영됩니다.
 
-5. **뷰 조작**
+4. **뷰 조작**
    - 마우스 드래그: 화면 이동
    - 마우스 휠: 확대/축소
    - 🔍+ / 🔍- 버튼: 줌 인/아웃
@@ -175,17 +194,40 @@ console.log('Hello');
 
 ## 🛠️ 기술 스택
 
-- **HTML5**: 구조 및 레이아웃
-- **CSS3**: 스타일링 및 반응형 디자인
-- **JavaScript (Vanilla)**: 로직 및 인터랙션
+- **React 19**: UI 컴포넌트 프레임워크
+- **TypeScript**: 타입 안정성
+- **Tailwind CSS**: 유틸리티 우선 스타일링
+- **shadcn/ui**: 고품질 UI 컴포넌트
+- **Vite**: 빠른 개발 서버 및 빌드 도구
 - **Canvas API**: 마인드맵 렌더링
+- **Parcel**: 단일 HTML 파일 번들링
 
 ## 📦 파일 구조
 
 ```
 ramify/
-├── index.html          # 메인 애플리케이션 (단일 파일)
-└── README.md          # 프로젝트 문서
+├── .claude/                  # Claude 스킬
+│   └── skills/
+│       ├── artifacts-builder/
+│       ├── canvas-design/
+│       └── frontend-design/
+├── mindmap-app/             # React 앱 소스
+│   ├── src/
+│   │   ├── components/      # React 컴포넌트
+│   │   │   ├── MindmapCanvas.tsx
+│   │   │   ├── MarkdownEditor.tsx
+│   │   │   ├── SettingsPanel.tsx
+│   │   │   └── ui/          # shadcn/ui 컴포넌트
+│   │   ├── lib/
+│   │   │   ├── markdownParser.ts
+│   │   │   └── utils.ts
+│   │   ├── App.tsx          # 메인 앱
+│   │   └── main.tsx         # 앱 진입점
+│   ├── bundle.html          # 번들된 단일 파일
+│   └── package.json
+├── bundle.html              # 번들 파일 (배포용)
+├── index.backup.html        # 이전 단일 파일 버전
+└── README.md                # 프로젝트 문서
 ```
 
 ## 🎯 활용 사례
@@ -199,12 +241,31 @@ ramify/
 
 ## 🔧 커스터마이징
 
-모든 코드가 단일 HTML 파일에 포함되어 있어 쉽게 수정할 수 있습니다:
+### 개발 환경에서 수정
 
-- **스타일 수정**: `<style>` 태그 내의 CSS
-- **로직 수정**: `<script>` 태그 내의 JavaScript
-- **레이아웃 추가**: `MindMapRenderer` 클래스에 새로운 레이아웃 함수 추가
-- **테마 추가**: `getNodeColor()` 메서드에 새로운 테마 추가
+1. **컴포넌트 수정**
+   - `mindmap-app/src/components/` 내의 React 컴포넌트 수정
+   - 실시간 HMR(Hot Module Replacement)로 즉시 반영
+
+2. **레이아웃 추가**
+   - `MindmapCanvas.tsx`의 `calculateLayout()` 메서드에 새로운 레이아웃 함수 추가
+   - `SettingsPanel.tsx`에 새로운 옵션 추가
+
+3. **테마 추가**
+   - `MindmapCanvas.tsx`의 `getNodeColor()` 메서드에 새로운 테마 추가
+   - 색상 배열 정의 및 설정 패널에 옵션 추가
+
+4. **번들링**
+   ```bash
+   cd mindmap-app
+   bash ../.claude/skills/artifacts-builder/scripts/bundle-artifact.sh
+   ```
+
+### 빌드 및 배포
+
+- **개발 빌드**: `pnpm dev`
+- **프로덕션 빌드**: `pnpm build`
+- **단일 파일 번들**: artifacts-builder 스크립트 사용
 
 ## 📄 라이선스
 
@@ -217,5 +278,9 @@ MIT License - 자유롭게 사용, 수정, 배포 가능합니다.
 ---
 
 **만든이**: Claude Code
-**버전**: 1.0.0
+**버전**: 2.0.0 (React Web App)
 **최종 업데이트**: 2025-11-16
+
+### 버전 히스토리
+- **v2.0.0**: React + TypeScript + Tailwind CSS + shadcn/ui로 재구축
+- **v1.0.0**: 단일 HTML 파일 버전 (Vanilla JS)
