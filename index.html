@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>마크다운 마인드맵 시각화</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+            background: #f5f5f5;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* 마크다운 에디터 패널 */
+        .editor-panel {
+            width: 400px;
+            background: white;
+            border-right: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editor-header {
+            padding: 15px;
+            background: #2c3e50;
+            color: white;
+            font-weight: 600;
+        }
+
+        .editor-content {
+            flex: 1;
+            padding: 0;
+        }
+
+        #markdown-editor {
+            width: 100%;
+            height: 100%;
+            border: none;
+            padding: 15px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            resize: none;
+            outline: none;
+        }
+
+        /* 마인드맵 시각화 패널 */
+        .mindmap-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mindmap-header {
+            padding: 15px;
+            background: white;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .mindmap-title {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .mindmap-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: #f0f0f0;
+        }
+
+        .btn.active {
+            background: #3498db;
+            color: white;
+            border-color: #3498db;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: auto;
+        }
+
+        #mindmap-canvas {
+            display: block;
+            cursor: grab;
+        }
+
+        #mindmap-canvas:active {
+            cursor: grabbing;
+        }
+
+        /* 설정 패널 */
+        .settings-panel {
+            width: 300px;
+            background: white;
+            border-left: 1px solid #ddd;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .settings-header {
+            padding: 15px;
+            background: #34495e;
+            color: white;
+            font-weight: 600;
+        }
+
+        .settings-content {
+            padding: 20px;
+        }
+
+        .setting-group {
+            margin-bottom: 25px;
+        }
+
+        .setting-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 13px;
+        }
+
+        .setting-input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        select.setting-input {
+            cursor: pointer;
+        }
+
+        input[type="color"] {
+            height: 40px;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            cursor: pointer;
+        }
+
+        .color-picker-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .color-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .color-item label {
+            font-size: 11px;
+            margin-bottom: 4px;
+            color: #666;
+        }
+
+        /* 토글 스위치 */
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 24px;
+            background: #ccc;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: #3498db;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: left 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            left: 28px;
+        }
+
+        .toggle-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* 리사이저 */
+        .resizer {
+            width: 4px;
+            background: #ddd;
+            cursor: col-resize;
+            position: relative;
+        }
+
+        .resizer:hover {
+            background: #3498db;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 마크다운 에디터 패널 -->
+        <div class="editor-panel">
+            <div class="editor-header">
+                📝 마크다운 에디터
+            </div>
+            <div class="editor-content">
+                <textarea id="markdown-editor" placeholder="마크다운을 입력하세요...
+
+예시:
+# 중심 아이디어
+
+## 주요 주제 1
+- 세부 항목 1
+- 세부 항목 2
+
+## 주요 주제 2
+일반 텍스트 문단도 지원됩니다.
+
+### 하위 주제
+- [링크 예시](https://example.com)
+- ![이미지](https://via.placeholder.com/150)
+
+## 코드 예시
+\`\`\`javascript
+console.log('Hello World');
+\`\`\`
+
+## 테이블 예시
+| 항목 | 설명 |
+|------|------|
+| A    | 설명A |
+| B    | 설명B |
+"></textarea>
+            </div>
+        </div>
+
+        <div class="resizer" id="editor-resizer"></div>
+
+        <!-- 마인드맵 시각화 패널 -->
+        <div class="mindmap-panel">
+            <div class="mindmap-header">
+                <div class="mindmap-title">🗺️ 마인드맵 시각화</div>
+                <div class="mindmap-controls">
+                    <button class="btn" id="zoom-in">🔍+</button>
+                    <button class="btn" id="zoom-out">🔍-</button>
+                    <button class="btn" id="reset-view">초기화</button>
+                    <button class="btn" id="export-png">내보내기</button>
+                </div>
+            </div>
+            <div class="canvas-container" id="canvas-container">
+                <canvas id="mindmap-canvas"></canvas>
+            </div>
+        </div>
+
+        <div class="resizer" id="settings-resizer"></div>
+
+        <!-- 설정 패널 -->
+        <div class="settings-panel">
+            <div class="settings-header">
+                ⚙️ 설정
+            </div>
+            <div class="settings-content">
+                <!-- 레이아웃 설정 -->
+                <div class="setting-group">
+                    <label class="setting-label">레이아웃</label>
+                    <select id="layout-type" class="setting-input">
+                        <option value="radial">방사형</option>
+                        <option value="horizontal">좌우형</option>
+                        <option value="vertical">단방향 (세로)</option>
+                        <option value="tree">트리형</option>
+                    </select>
+                </div>
+
+                <!-- 연결선 스타일 -->
+                <div class="setting-group">
+                    <label class="setting-label">연결선 스타일</label>
+                    <select id="line-style" class="setting-input">
+                        <option value="curved">곡선</option>
+                        <option value="straight">직선</option>
+                        <option value="angular">꺾은선</option>
+                    </select>
+                </div>
+
+                <!-- 연결선 두께 -->
+                <div class="setting-group">
+                    <label class="setting-label">연결선 두께</label>
+                    <input type="range" id="line-width" class="setting-input" min="1" max="5" value="2">
+                </div>
+
+                <!-- 컬러 테마 -->
+                <div class="setting-group">
+                    <label class="setting-label">컬러 테마</label>
+                    <select id="color-theme" class="setting-input">
+                        <option value="default">기본</option>
+                        <option value="ocean">오션</option>
+                        <option value="forest">포레스트</option>
+                        <option value="sunset">선셋</option>
+                        <option value="monochrome">모노크롬</option>
+                    </select>
+                </div>
+
+                <!-- 커스텀 색상 -->
+                <div class="setting-group">
+                    <label class="setting-label">커스텀 색상</label>
+                    <div class="color-picker-group">
+                        <div class="color-item">
+                            <label>배경색</label>
+                            <input type="color" id="bg-color" value="#ffffff">
+                        </div>
+                        <div class="color-item">
+                            <label>그리드색</label>
+                            <input type="color" id="grid-color" value="#e0e0e0">
+                        </div>
+                        <div class="color-item">
+                            <label>노드색</label>
+                            <input type="color" id="node-color" value="#3498db">
+                        </div>
+                        <div class="color-item">
+                            <label>텍스트색</label>
+                            <input type="color" id="text-color" value="#2c3e50">
+                        </div>
+                        <div class="color-item">
+                            <label>연결선색</label>
+                            <input type="color" id="line-color" value="#95a5a6">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 노드 스타일 -->
+                <div class="setting-group">
+                    <label class="setting-label">노드 스타일</label>
+                    <select id="node-style" class="setting-input">
+                        <option value="rounded">둥근 사각형</option>
+                        <option value="rectangle">사각형</option>
+                        <option value="circle">원형</option>
+                        <option value="hexagon">육각형</option>
+                    </select>
+                </div>
+
+                <!-- 노드 간격 -->
+                <div class="setting-group">
+                    <label class="setting-label">노드 간격</label>
+                    <input type="range" id="node-spacing" class="setting-input" min="50" max="300" value="150">
+                </div>
+
+                <!-- 폰트 크기 -->
+                <div class="setting-group">
+                    <label class="setting-label">폰트 크기</label>
+                    <input type="range" id="font-size" class="setting-input" min="10" max="24" value="14">
+                </div>
+
+                <!-- 그리드 표시 -->
+                <div class="setting-group">
+                    <label class="setting-label">모눈종이 그리드</label>
+                    <div class="toggle-group">
+                        <span>표시</span>
+                        <div class="toggle-switch active" id="grid-toggle"></div>
+                    </div>
+                </div>
+
+                <!-- 그림자 효과 -->
+                <div class="setting-group">
+                    <label class="setting-label">노드 그림자</label>
+                    <div class="toggle-group">
+                        <span>표시</span>
+                        <div class="toggle-switch active" id="shadow-toggle"></div>
+                    </div>
+                </div>
+
+                <!-- 애니메이션 -->
+                <div class="setting-group">
+                    <label class="setting-label">애니메이션</label>
+                    <div class="toggle-group">
+                        <span>활성화</span>
+                        <div class="toggle-switch" id="animation-toggle"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== 마크다운 파서 ====================
+        class MarkdownParser {
+            parse(markdown) {
+                const lines = markdown.split('\n');
+                const nodes = [];
+                let currentNode = null;
+                let nodeId = 0;
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+                    if (!line.trim()) continue;
+
+                    // 헤더 파싱
+                    const headerMatch = line.match(/^(#{1,6})\s+(.+)$/);
+                    if (headerMatch) {
+                        const level = headerMatch[1].length;
+                        const text = headerMatch[2];
+                        const node = {
+                            id: nodeId++,
+                            type: 'header',
+                            level: level,
+                            text: text,
+                            children: [],
+                            content: []
+                        };
+                        nodes.push(node);
+                        currentNode = node;
+                        continue;
+                    }
+
+                    // 리스트 파싱
+                    const listMatch = line.match(/^(\s*)[-*+]\s+(.+)$/);
+                    if (listMatch) {
+                        const indent = listMatch[1].length;
+                        const text = listMatch[2];
+                        const node = {
+                            id: nodeId++,
+                            type: 'list',
+                            indent: indent,
+                            text: text,
+                            children: [],
+                            content: []
+                        };
+
+                        if (currentNode) {
+                            currentNode.children.push(node);
+                        } else {
+                            nodes.push(node);
+                        }
+                        continue;
+                    }
+
+                    // 코드 블록 파싱
+                    if (line.startsWith('```')) {
+                        const language = line.substring(3).trim();
+                        let codeContent = '';
+                        i++;
+                        while (i < lines.length && !lines[i].startsWith('```')) {
+                            codeContent += lines[i] + '\n';
+                            i++;
+                        }
+
+                        const node = {
+                            id: nodeId++,
+                            type: 'code',
+                            language: language || 'text',
+                            text: codeContent.trim(),
+                            children: [],
+                            content: []
+                        };
+
+                        if (currentNode) {
+                            currentNode.content.push(node);
+                        } else {
+                            nodes.push(node);
+                        }
+                        continue;
+                    }
+
+                    // 테이블 파싱
+                    if (line.includes('|')) {
+                        const tableRows = [line];
+                        i++;
+                        while (i < lines.length && lines[i].includes('|')) {
+                            tableRows.push(lines[i]);
+                            i++;
+                        }
+                        i--;
+
+                        const node = {
+                            id: nodeId++,
+                            type: 'table',
+                            text: tableRows.join('\n'),
+                            rows: tableRows.map(row =>
+                                row.split('|').map(cell => cell.trim()).filter(cell => cell)
+                            ),
+                            children: [],
+                            content: []
+                        };
+
+                        if (currentNode) {
+                            currentNode.content.push(node);
+                        } else {
+                            nodes.push(node);
+                        }
+                        continue;
+                    }
+
+                    // 일반 텍스트
+                    if (line.trim()) {
+                        const node = {
+                            id: nodeId++,
+                            type: 'text',
+                            text: line.trim(),
+                            children: [],
+                            content: []
+                        };
+
+                        if (currentNode) {
+                            currentNode.content.push(node);
+                        } else {
+                            nodes.push(node);
+                        }
+                    }
+                }
+
+                return this.buildTree(nodes);
+            }
+
+            buildTree(nodes) {
+                if (nodes.length === 0) return null;
+
+                const root = {
+                    id: -1,
+                    type: 'root',
+                    text: '마인드맵',
+                    level: 0,
+                    children: [],
+                    content: []
+                };
+
+                let stack = [root];
+
+                for (const node of nodes) {
+                    if (node.type === 'header') {
+                        while (stack.length > 1 && stack[stack.length - 1].level >= node.level) {
+                            stack.pop();
+                        }
+                        stack[stack.length - 1].children.push(node);
+                        stack.push(node);
+                    } else {
+                        stack[stack.length - 1].children.push(node);
+                    }
+                }
+
+                return root;
+            }
+
+            extractText(text) {
+                // 링크 추출
+                const linkMatch = text.match(/\[([^\]]+)\]\(([^)]+)\)/);
+                if (linkMatch) {
+                    return {
+                        type: 'link',
+                        text: linkMatch[1],
+                        url: linkMatch[2]
+                    };
+                }
+
+                // 이미지 추출
+                const imageMatch = text.match(/!\[([^\]]*)\]\(([^)]+)\)/);
+                if (imageMatch) {
+                    return {
+                        type: 'image',
+                        alt: imageMatch[1],
+                        url: imageMatch[2]
+                    };
+                }
+
+                // 비디오 추출 (사용자 정의 문법)
+                const videoMatch = text.match(/\[video\]\(([^)]+)\)/);
+                if (videoMatch) {
+                    return {
+                        type: 'video',
+                        url: videoMatch[1]
+                    };
+                }
+
+                return {
+                    type: 'text',
+                    text: text
+                };
+            }
+        }
+
+        // ==================== 마인드맵 렌더러 ====================
+        class MindMapRenderer {
+            constructor(canvas, settings) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.settings = settings;
+                this.scale = 1;
+                this.offsetX = 0;
+                this.offsetY = 0;
+                this.isDragging = false;
+                this.dragStartX = 0;
+                this.dragStartY = 0;
+                this.nodeMap = new Map();
+
+                this.setupCanvas();
+                this.setupEventListeners();
+            }
+
+            setupCanvas() {
+                const container = this.canvas.parentElement;
+                this.canvas.width = container.clientWidth;
+                this.canvas.height = container.clientHeight;
+            }
+
+            setupEventListeners() {
+                this.canvas.addEventListener('mousedown', (e) => {
+                    this.isDragging = true;
+                    this.dragStartX = e.clientX - this.offsetX;
+                    this.dragStartY = e.clientY - this.offsetY;
+                });
+
+                this.canvas.addEventListener('mousemove', (e) => {
+                    if (this.isDragging) {
+                        this.offsetX = e.clientX - this.dragStartX;
+                        this.offsetY = e.clientY - this.dragStartY;
+                        this.render();
+                    }
+                });
+
+                this.canvas.addEventListener('mouseup', () => {
+                    this.isDragging = false;
+                });
+
+                this.canvas.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+                    this.scale *= delta;
+                    this.scale = Math.max(0.1, Math.min(3, this.scale));
+                    this.render();
+                });
+
+                window.addEventListener('resize', () => {
+                    this.setupCanvas();
+                    this.render();
+                });
+            }
+
+            render(tree) {
+                if (!tree) {
+                    this.drawEmptyState();
+                    return;
+                }
+
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                this.ctx.save();
+                this.ctx.translate(this.offsetX, this.offsetY);
+                this.ctx.scale(this.scale, this.scale);
+
+                // 그리드 그리기
+                if (this.settings.showGrid) {
+                    this.drawGrid();
+                }
+
+                // 레이아웃 계산
+                this.nodeMap.clear();
+                const layout = this.calculateLayout(tree);
+
+                // 연결선 그리기
+                this.drawConnections(layout);
+
+                // 노드 그리기
+                this.drawNodes(layout);
+
+                this.ctx.restore();
+            }
+
+            drawGrid() {
+                const gridSize = 20;
+                const width = this.canvas.width / this.scale;
+                const height = this.canvas.height / this.scale;
+                const startX = -this.offsetX / this.scale;
+                const startY = -this.offsetY / this.scale;
+
+                this.ctx.strokeStyle = this.settings.gridColor;
+                this.ctx.lineWidth = 0.5;
+
+                // 세로선
+                for (let x = Math.floor(startX / gridSize) * gridSize; x < startX + width; x += gridSize) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, startY);
+                    this.ctx.lineTo(x, startY + height);
+                    this.ctx.stroke();
+                }
+
+                // 가로선
+                for (let y = Math.floor(startY / gridSize) * gridSize; y < startY + height; y += gridSize) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(startX, y);
+                    this.ctx.lineTo(startX + width, y);
+                    this.ctx.stroke();
+                }
+            }
+
+            calculateLayout(tree) {
+                const layoutType = this.settings.layoutType;
+
+                switch (layoutType) {
+                    case 'radial':
+                        return this.calculateRadialLayout(tree);
+                    case 'horizontal':
+                        return this.calculateHorizontalLayout(tree);
+                    case 'vertical':
+                        return this.calculateVerticalLayout(tree);
+                    case 'tree':
+                        return this.calculateTreeLayout(tree);
+                    default:
+                        return this.calculateRadialLayout(tree);
+                }
+            }
+
+            calculateRadialLayout(tree) {
+                const centerX = this.canvas.width / (2 * this.scale);
+                const centerY = this.canvas.height / (2 * this.scale);
+                const spacing = this.settings.nodeSpacing;
+
+                const layout = [];
+
+                const traverse = (node, depth, angle, angleSpan, parentPos) => {
+                    const radius = depth * spacing;
+                    const x = centerX + Math.cos(angle) * radius;
+                    const y = centerY + Math.sin(angle) * radius;
+
+                    const nodeLayout = {
+                        node: node,
+                        x: depth === 0 ? centerX : x,
+                        y: depth === 0 ? centerY : y,
+                        parent: parentPos
+                    };
+
+                    layout.push(nodeLayout);
+                    this.nodeMap.set(node.id, nodeLayout);
+
+                    if (node.children && node.children.length > 0) {
+                        const childAngleSpan = angleSpan / node.children.length;
+                        node.children.forEach((child, index) => {
+                            const childAngle = angle - angleSpan / 2 + childAngleSpan * (index + 0.5);
+                            traverse(child, depth + 1, childAngle, childAngleSpan, nodeLayout);
+                        });
+                    }
+                };
+
+                traverse(tree, 0, 0, Math.PI * 2, null);
+                return layout;
+            }
+
+            calculateHorizontalLayout(tree) {
+                const startX = 100;
+                const startY = this.canvas.height / (2 * this.scale);
+                const spacing = this.settings.nodeSpacing;
+
+                const layout = [];
+                let currentY = startY;
+
+                const traverse = (node, depth, parentPos) => {
+                    const x = startX + depth * spacing;
+                    const y = currentY;
+
+                    const nodeLayout = {
+                        node: node,
+                        x: x,
+                        y: y,
+                        parent: parentPos
+                    };
+
+                    layout.push(nodeLayout);
+                    this.nodeMap.set(node.id, nodeLayout);
+
+                    if (node.children && node.children.length > 0) {
+                        node.children.forEach((child) => {
+                            currentY += spacing / 2;
+                            traverse(child, depth + 1, nodeLayout);
+                        });
+                    }
+                };
+
+                traverse(tree, 0, null);
+
+                // 중앙 정렬
+                const minY = Math.min(...layout.map(l => l.y));
+                const maxY = Math.max(...layout.map(l => l.y));
+                const offsetY = startY - (minY + maxY) / 2;
+                layout.forEach(l => l.y += offsetY);
+
+                return layout;
+            }
+
+            calculateVerticalLayout(tree) {
+                const startX = this.canvas.width / (2 * this.scale);
+                const startY = 100;
+                const spacing = this.settings.nodeSpacing;
+
+                const layout = [];
+                let currentX = startX;
+
+                const traverse = (node, depth, parentPos) => {
+                    const x = currentX;
+                    const y = startY + depth * spacing;
+
+                    const nodeLayout = {
+                        node: node,
+                        x: x,
+                        y: y,
+                        parent: parentPos
+                    };
+
+                    layout.push(nodeLayout);
+                    this.nodeMap.set(node.id, nodeLayout);
+
+                    if (node.children && node.children.length > 0) {
+                        node.children.forEach((child) => {
+                            currentX += spacing / 2;
+                            traverse(child, depth + 1, nodeLayout);
+                        });
+                    }
+                };
+
+                traverse(tree, 0, null);
+
+                // 중앙 정렬
+                const minX = Math.min(...layout.map(l => l.x));
+                const maxX = Math.max(...layout.map(l => l.x));
+                const offsetX = startX - (minX + maxX) / 2;
+                layout.forEach(l => l.x += offsetX);
+
+                return layout;
+            }
+
+            calculateTreeLayout(tree) {
+                const startX = this.canvas.width / (2 * this.scale);
+                const startY = 100;
+                const spacing = this.settings.nodeSpacing;
+
+                const layout = [];
+
+                const getTreeWidth = (node) => {
+                    if (!node.children || node.children.length === 0) return 1;
+                    return node.children.reduce((sum, child) => sum + getTreeWidth(child), 0);
+                };
+
+                const traverse = (node, depth, left, right, parentPos) => {
+                    const x = (left + right) / 2;
+                    const y = startY + depth * spacing;
+
+                    const nodeLayout = {
+                        node: node,
+                        x: x,
+                        y: y,
+                        parent: parentPos
+                    };
+
+                    layout.push(nodeLayout);
+                    this.nodeMap.set(node.id, nodeLayout);
+
+                    if (node.children && node.children.length > 0) {
+                        let currentLeft = left;
+                        node.children.forEach((child) => {
+                            const childWidth = getTreeWidth(child);
+                            const childRight = currentLeft + childWidth * spacing;
+                            traverse(child, depth + 1, currentLeft, childRight, nodeLayout);
+                            currentLeft = childRight;
+                        });
+                    }
+                };
+
+                const totalWidth = getTreeWidth(tree) * spacing;
+                traverse(tree, 0, startX - totalWidth / 2, startX + totalWidth / 2, null);
+
+                return layout;
+            }
+
+            drawConnections(layout) {
+                this.ctx.strokeStyle = this.settings.lineColor;
+                this.ctx.lineWidth = this.settings.lineWidth;
+                this.ctx.lineCap = 'round';
+
+                layout.forEach(nodeLayout => {
+                    if (nodeLayout.parent) {
+                        this.drawConnection(
+                            nodeLayout.parent.x,
+                            nodeLayout.parent.y,
+                            nodeLayout.x,
+                            nodeLayout.y
+                        );
+                    }
+                });
+            }
+
+            drawConnection(x1, y1, x2, y2) {
+                this.ctx.beginPath();
+
+                switch (this.settings.lineStyle) {
+                    case 'straight':
+                        this.ctx.moveTo(x1, y1);
+                        this.ctx.lineTo(x2, y2);
+                        break;
+
+                    case 'curved':
+                        this.ctx.moveTo(x1, y1);
+                        const cpx = (x1 + x2) / 2;
+                        const cpy = (y1 + y2) / 2;
+                        this.ctx.quadraticCurveTo(cpx, y1, cpx, cpy);
+                        this.ctx.quadraticCurveTo(cpx, y2, x2, y2);
+                        break;
+
+                    case 'angular':
+                        this.ctx.moveTo(x1, y1);
+                        const mx = (x1 + x2) / 2;
+                        this.ctx.lineTo(mx, y1);
+                        this.ctx.lineTo(mx, y2);
+                        this.ctx.lineTo(x2, y2);
+                        break;
+                }
+
+                this.ctx.stroke();
+            }
+
+            drawNodes(layout) {
+                layout.forEach(nodeLayout => {
+                    this.drawNode(nodeLayout);
+                });
+            }
+
+            drawNode(nodeLayout) {
+                const node = nodeLayout.node;
+                const x = nodeLayout.x;
+                const y = nodeLayout.y;
+
+                // 텍스트 측정
+                this.ctx.font = `${this.settings.fontSize}px sans-serif`;
+                const textMetrics = this.ctx.measureText(node.text || '');
+                const padding = 15;
+                const width = textMetrics.width + padding * 2;
+                const height = this.settings.fontSize + padding * 2;
+
+                // 그림자
+                if (this.settings.showShadow) {
+                    this.ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+                    this.ctx.shadowBlur = 10;
+                    this.ctx.shadowOffsetX = 2;
+                    this.ctx.shadowOffsetY = 2;
+                }
+
+                // 노드 배경
+                const color = this.getNodeColor(node);
+                this.ctx.fillStyle = color;
+
+                switch (this.settings.nodeStyle) {
+                    case 'rounded':
+                        this.drawRoundedRect(x - width / 2, y - height / 2, width, height, 8);
+                        break;
+                    case 'rectangle':
+                        this.ctx.fillRect(x - width / 2, y - height / 2, width, height);
+                        break;
+                    case 'circle':
+                        const radius = Math.max(width, height) / 2;
+                        this.ctx.beginPath();
+                        this.ctx.arc(x, y, radius, 0, Math.PI * 2);
+                        this.ctx.fill();
+                        break;
+                    case 'hexagon':
+                        this.drawHexagon(x, y, Math.max(width, height) / 2);
+                        break;
+                }
+
+                this.ctx.shadowColor = 'transparent';
+                this.ctx.shadowBlur = 0;
+                this.ctx.shadowOffsetX = 0;
+                this.ctx.shadowOffsetY = 0;
+
+                // 텍스트
+                this.ctx.fillStyle = this.settings.textColor;
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                this.ctx.fillText(node.text || '', x, y);
+
+                // 아이콘 표시
+                if (node.type === 'code') {
+                    this.ctx.fillText('💻', x - width / 2 + 10, y);
+                } else if (node.type === 'table') {
+                    this.ctx.fillText('📊', x - width / 2 + 10, y);
+                } else if (node.type === 'list') {
+                    this.ctx.fillText('•', x - width / 2 + 8, y);
+                }
+            }
+
+            drawRoundedRect(x, y, width, height, radius) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(x + radius, y);
+                this.ctx.lineTo(x + width - radius, y);
+                this.ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+                this.ctx.lineTo(x + width, y + height - radius);
+                this.ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                this.ctx.lineTo(x + radius, y + height);
+                this.ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+                this.ctx.lineTo(x, y + radius);
+                this.ctx.quadraticCurveTo(x, y, x + radius, y);
+                this.ctx.closePath();
+                this.ctx.fill();
+            }
+
+            drawHexagon(x, y, radius) {
+                this.ctx.beginPath();
+                for (let i = 0; i < 6; i++) {
+                    const angle = (Math.PI / 3) * i;
+                    const hx = x + radius * Math.cos(angle);
+                    const hy = y + radius * Math.sin(angle);
+                    if (i === 0) {
+                        this.ctx.moveTo(hx, hy);
+                    } else {
+                        this.ctx.lineTo(hx, hy);
+                    }
+                }
+                this.ctx.closePath();
+                this.ctx.fill();
+            }
+
+            getNodeColor(node) {
+                const themes = {
+                    default: ['#3498db', '#2ecc71', '#e74c3c', '#f39c12', '#9b59b6'],
+                    ocean: ['#006994', '#0091bc', '#00b4d8', '#48cae4', '#90e0ef'],
+                    forest: ['#2d6a4f', '#40916c', '#52b788', '#74c69d', '#95d5b2'],
+                    sunset: ['#d62828', '#f77f00', '#fcbf49', '#eae2b7', '#003049'],
+                    monochrome: ['#2b2d42', '#8d99ae', '#edf2f4', '#ef233c', '#d90429']
+                };
+
+                const themeColors = themes[this.settings.colorTheme] || themes.default;
+
+                if (node.type === 'root') return this.settings.nodeColor;
+                if (node.level) return themeColors[(node.level - 1) % themeColors.length];
+                return themeColors[node.id % themeColors.length];
+            }
+
+            drawEmptyState() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                if (this.settings.showGrid) {
+                    this.ctx.save();
+                    this.ctx.scale(this.scale, this.scale);
+                    this.drawGrid();
+                    this.ctx.restore();
+                }
+
+                this.ctx.fillStyle = '#95a5a6';
+                this.ctx.font = '18px sans-serif';
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                this.ctx.fillText(
+                    '왼쪽 에디터에 마크다운을 입력하세요',
+                    this.canvas.width / 2,
+                    this.canvas.height / 2
+                );
+            }
+
+            resetView() {
+                this.scale = 1;
+                this.offsetX = 0;
+                this.offsetY = 0;
+                this.render();
+            }
+
+            zoom(delta) {
+                this.scale *= delta;
+                this.scale = Math.max(0.1, Math.min(3, this.scale));
+                this.render();
+            }
+
+            exportToPNG() {
+                const link = document.createElement('a');
+                link.download = 'mindmap.png';
+                link.href = this.canvas.toDataURL();
+                link.click();
+            }
+        }
+
+        // ==================== 메인 애플리케이션 ====================
+        class MindMapApp {
+            constructor() {
+                this.parser = new MarkdownParser();
+                this.settings = {
+                    layoutType: 'radial',
+                    lineStyle: 'curved',
+                    lineWidth: 2,
+                    colorTheme: 'default',
+                    nodeStyle: 'rounded',
+                    nodeSpacing: 150,
+                    fontSize: 14,
+                    showGrid: true,
+                    showShadow: true,
+                    enableAnimation: false,
+                    bgColor: '#ffffff',
+                    gridColor: '#e0e0e0',
+                    nodeColor: '#3498db',
+                    textColor: '#2c3e50',
+                    lineColor: '#95a5a6'
+                };
+
+                this.canvas = document.getElementById('mindmap-canvas');
+                this.renderer = new MindMapRenderer(this.canvas, this.settings);
+                this.editor = document.getElementById('markdown-editor');
+                this.tree = null;
+
+                this.setupEventListeners();
+                this.setupResizers();
+                this.loadSampleData();
+            }
+
+            setupEventListeners() {
+                // 에디터 입력
+                this.editor.addEventListener('input', () => {
+                    this.updateMindMap();
+                });
+
+                // 탭 키 지원
+                this.editor.addEventListener('keydown', (e) => {
+                    if (e.key === 'Tab') {
+                        e.preventDefault();
+                        const start = this.editor.selectionStart;
+                        const end = this.editor.selectionEnd;
+                        const value = this.editor.value;
+
+                        if (e.shiftKey) {
+                            // Shift+Tab: 들여쓰기 제거
+                            const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+                            const line = value.substring(lineStart, start);
+                            if (line.startsWith('  ')) {
+                                this.editor.value = value.substring(0, lineStart) +
+                                                   value.substring(lineStart).replace(/^  /, '');
+                                this.editor.selectionStart = this.editor.selectionEnd = start - 2;
+                            }
+                        } else {
+                            // Tab: 들여쓰기 추가
+                            this.editor.value = value.substring(0, start) + '  ' + value.substring(end);
+                            this.editor.selectionStart = this.editor.selectionEnd = start + 2;
+                        }
+
+                        this.updateMindMap();
+                    }
+                });
+
+                // 설정 변경
+                document.getElementById('layout-type').addEventListener('change', (e) => {
+                    this.settings.layoutType = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('line-style').addEventListener('change', (e) => {
+                    this.settings.lineStyle = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('line-width').addEventListener('input', (e) => {
+                    this.settings.lineWidth = parseInt(e.target.value);
+                    this.updateMindMap();
+                });
+
+                document.getElementById('color-theme').addEventListener('change', (e) => {
+                    this.settings.colorTheme = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('node-style').addEventListener('change', (e) => {
+                    this.settings.nodeStyle = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('node-spacing').addEventListener('input', (e) => {
+                    this.settings.nodeSpacing = parseInt(e.target.value);
+                    this.updateMindMap();
+                });
+
+                document.getElementById('font-size').addEventListener('input', (e) => {
+                    this.settings.fontSize = parseInt(e.target.value);
+                    this.updateMindMap();
+                });
+
+                // 색상 선택
+                document.getElementById('bg-color').addEventListener('input', (e) => {
+                    this.settings.bgColor = e.target.value;
+                    this.canvas.parentElement.style.background = e.target.value;
+                });
+
+                document.getElementById('grid-color').addEventListener('input', (e) => {
+                    this.settings.gridColor = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('node-color').addEventListener('input', (e) => {
+                    this.settings.nodeColor = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('text-color').addEventListener('input', (e) => {
+                    this.settings.textColor = e.target.value;
+                    this.updateMindMap();
+                });
+
+                document.getElementById('line-color').addEventListener('input', (e) => {
+                    this.settings.lineColor = e.target.value;
+                    this.updateMindMap();
+                });
+
+                // 토글 스위치
+                this.setupToggle('grid-toggle', 'showGrid');
+                this.setupToggle('shadow-toggle', 'showShadow');
+                this.setupToggle('animation-toggle', 'enableAnimation');
+
+                // 버튼 컨트롤
+                document.getElementById('zoom-in').addEventListener('click', () => {
+                    this.renderer.zoom(1.2);
+                });
+
+                document.getElementById('zoom-out').addEventListener('click', () => {
+                    this.renderer.zoom(0.8);
+                });
+
+                document.getElementById('reset-view').addEventListener('click', () => {
+                    this.renderer.resetView();
+                    this.updateMindMap();
+                });
+
+                document.getElementById('export-png').addEventListener('click', () => {
+                    this.renderer.exportToPNG();
+                });
+            }
+
+            setupToggle(elementId, settingKey) {
+                const toggle = document.getElementById(elementId);
+                toggle.addEventListener('click', () => {
+                    toggle.classList.toggle('active');
+                    this.settings[settingKey] = toggle.classList.contains('active');
+                    this.updateMindMap();
+                });
+            }
+
+            setupResizers() {
+                const editorResizer = document.getElementById('editor-resizer');
+                const settingsResizer = document.getElementById('settings-resizer');
+                const editorPanel = document.querySelector('.editor-panel');
+                const settingsPanel = document.querySelector('.settings-panel');
+
+                let isResizing = false;
+                let currentResizer = null;
+
+                const startResize = (resizer) => {
+                    isResizing = true;
+                    currentResizer = resizer;
+                };
+
+                const stopResize = () => {
+                    isResizing = false;
+                    currentResizer = null;
+                };
+
+                const resize = (e) => {
+                    if (!isResizing) return;
+
+                    if (currentResizer === editorResizer) {
+                        const newWidth = e.clientX;
+                        if (newWidth > 200 && newWidth < 800) {
+                            editorPanel.style.width = newWidth + 'px';
+                        }
+                    } else if (currentResizer === settingsResizer) {
+                        const newWidth = window.innerWidth - e.clientX;
+                        if (newWidth > 200 && newWidth < 500) {
+                            settingsPanel.style.width = newWidth + 'px';
+                        }
+                    }
+
+                    this.renderer.setupCanvas();
+                    this.updateMindMap();
+                };
+
+                editorResizer.addEventListener('mousedown', () => startResize(editorResizer));
+                settingsResizer.addEventListener('mousedown', () => startResize(settingsResizer));
+                document.addEventListener('mousemove', resize);
+                document.addEventListener('mouseup', stopResize);
+            }
+
+            updateMindMap() {
+                const markdown = this.editor.value;
+                this.tree = this.parser.parse(markdown);
+                this.renderer.render(this.tree);
+            }
+
+            loadSampleData() {
+                const sample = `# 프로젝트 기획
+
+## 목표
+프로젝트의 핵심 목표를 정의합니다.
+
+- 사용자 경험 개선
+- 성능 최적화
+- 기능 확장
+
+## 기술 스택
+
+### 프론트엔드
+- React
+- TypeScript
+- Tailwind CSS
+
+### 백엔드
+- Node.js
+- Express
+- MongoDB
+
+## 일정
+
+| 단계 | 기간 | 담당자 |
+|------|------|--------|
+| 기획 | 1주 | PM팀 |
+| 개발 | 4주 | 개발팀 |
+| 테스트 | 1주 | QA팀 |
+
+## 참고 링크
+- [프로젝트 문서](https://example.com/docs)
+- [디자인 가이드](https://example.com/design)
+
+\`\`\`javascript
+// 샘플 코드
+function hello() {
+  console.log("Hello, MindMap!");
+}
+\`\`\`
+`;
+                this.editor.value = sample;
+                this.updateMindMap();
+            }
+        }
+
+        // 앱 초기화
+        document.addEventListener('DOMContentLoaded', () => {
+            new MindMapApp();
+        });
+    </script>
+</body>
+</html>
